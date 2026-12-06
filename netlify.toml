@@ -3,6 +3,11 @@
   command = "npm run build"
   publish = "dist"
 
+[build.environment]
+  VITE_API_URL = "https://genxcoders-api.onrender.com/api"
+  VITE_SUPABASE_URL = "https://nklfewidndjgbufwdlbb.supabase.co"
+  VITE_SUPABASE_ANON_KEY = "sb_publishable_HvVtjGA_OdUZhTTGu68CHg_YLPlj6J0"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
