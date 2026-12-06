@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: genxcoders-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: ENVIRONMENT
+        value: production
+      - key: CORS_ORIGINS
+        value: https://genxcoders.netlify.app
+      - key: AUTH_REDIRECT_URL
+        value: https://genxcoders.netlify.app/auth/callback
+      - key: OAUTH_REDIRECT_URL
+        value: https://genxcoders.netlify.app/auth/callback
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
