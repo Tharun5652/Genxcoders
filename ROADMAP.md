@@ -4,7 +4,7 @@ Proposed maintenance priorities for RetailMind AI. Items are not commitments to 
 
 | Priority | Work item | Acceptance criteria |
 | --- | --- | --- |
-| P0 | Confirm code and dataset publication rights | Original rights holders agree on licensing; confidential data is handled appropriately |
+| P0 | Review dataset publication rights | MIT licensing for original software is recorded; confidential data still requires review and appropriate handling |
 | P0 | Review credential exposure | Authorized maintainer confirms remediation and reviews access logs |
 | P0 | Create synthetic demo fixtures | Local setup works without real retail records or production access |
 | P1 | Add build and unit-test automation | Frontend build and inventory calculation tests run reproducibly |
