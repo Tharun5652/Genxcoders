@@ -1,6 +1,6 @@
 # Contributing to RetailMind AI
 
-Thanks for your interest. This is a team hackathon prototype maintained in a fork. The original project and contributors are credited in the README and Git history. Until the rights holders agree on a license, coordinate proposed code contributions and reuse with them first.
+Thanks for your interest. This is a team hackathon prototype maintained in a standalone repository. The original project and contributors are credited in the README and Git history. Original software is licensed under [MIT](LICENSE); contributions must be yours to license under MIT. Retail data and third-party materials remain excluded (see [data notice](data/LICENSE-NOTICE.md)).
 
 ## Development workflow
 
@@ -8,7 +8,7 @@ Thanks for your interest. This is a team hackathon prototype maintained in a for
 2. Set up your own development database and synthetic retail data; never use shared production credentials or real store files.
 3. Create a focused branch, for example `fix/import-validation`.
 4. Make a small change, document its purpose, and run relevant checks.
-5. Open a pull request against this fork with a description, test evidence, known limitations and screenshots for visual changes. Do not open a PR containing secrets or real business records.
+5. Open a pull request against this repository with a description, test evidence, known limitations and screenshots for visual changes. Do not open a PR containing secrets or real business records.
 
 For non-sensitive bugs, use GitHub Issues when enabled. Include expected behavior, actual behavior, minimal reproduction steps, versions and sanitized logs. For vulnerabilities use [SECURITY.md](SECURITY.md).
 
