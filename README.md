@@ -8,7 +8,7 @@ RetailMind AI is a retail inventory intelligence and demand forecasting project 
 [![Backend](https://img.shields.io/badge/Backend-FastAPI-009688)](backend/)
 [![Database](https://img.shields.io/badge/Database-Supabase-3ECF8E)](supabase/)
 
-> **Project status:** hackathon prototype under development. Features below describe the existing source code, not a certification of production readiness. This repository is a fork of [tharunn08/Genxcoders](https://github.com/tharunn08/Genxcoders). Original team contributions are credited through the upstream repository and Git history. An open-source license has not yet been confirmed; public visibility alone does not grant reuse rights.
+> **Project status:** hackathon prototype under development. Features below describe the existing source code, not a certification of production readiness. This is a standalone repository originating from [tharunn08/Genxcoders](https://github.com/tharunn08/Genxcoders). Original team contributions are credited through the original repository and Git history. Original project software is available under the MIT License with team approval; third-party materials and retail data are excluded.
 
 ## What it does
 
@@ -136,6 +136,6 @@ Earlier project documentation also records a possible exposure of Supabase crede
 
 ## Contributing and license
 
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Maintenance priorities are in [ROADMAP.md](ROADMAP.md). No license has been established in this repository; obtain permission from the original rights holders before copying, redistributing, relicensing or contributing third-party code.
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Maintenance priorities are in [ROADMAP.md](ROADMAP.md). Original project software and associated documentation are licensed under the [MIT License](LICENSE). Retail datasets and third-party materials are excluded; see the [licensing scope and data notice](data/LICENSE-NOTICE.md). Third-party dependencies retain their own licenses.
 
 Built by the Genxcoders team. See the [upstream repository](https://github.com/tharunn08/Genxcoders) and [commit history](https://github.com/Tharun5652/Genxcoders/commits/main/) for attribution.
