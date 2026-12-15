@@ -37,17 +37,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         working-directory: frontend
-        run: npm install --no-audit --no-fund
-      - name: Capture generated public package lock for reproducible builds
-        run: |
-          echo LOCK_JSON_START
-          cat frontend/package-lock.json
-          echo LOCK_JSON_END
-      - name: Archive resolved dependency lock
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-package-lock
-          path: frontend/package-lock.json
+        run: npm ci
       - name: Type-check and build
         working-directory: frontend
         run: npm run build
