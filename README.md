@@ -97,12 +97,17 @@ Open http://localhost:5173. For local administrator setup, review [SUPER_ADMIN_S
 
 ## Verification
 
+[![Repository checks](https://github.com/Tharun5652/Genxcoders/actions/workflows/checks.yml/badge.svg)](https://github.com/Tharun5652/Genxcoders/actions/workflows/checks.yml)
+
+GitHub Actions runs isolated inventory regression tests and the frontend build on pushes and pull requests. Check the workflow results for actual status.
+
 ```bash
 # From frontend/
 npm run build
 
 # From backend/ with the virtual environment active
-python -m compileall -q app scripts
+python -m unittest discover -s tests -v
+python -m compileall -q app scripts tests
 ```
 
 These are build and syntax checks, not a substitute for integration tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for manual verification. No automated test results are claimed here.
