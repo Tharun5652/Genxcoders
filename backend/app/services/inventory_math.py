@@ -61,7 +61,7 @@ def average_daily_demand(
         return DemandResult(0.0, 0, "no_data", 0.0,
                             "No sales history has been imported for this product.")
 
-    days = period_days or len(daily_qty)
+    days = len(daily_qty) if period_days is None else period_days
     if days <= 0:
         return DemandResult(0.0, 0, "no_data", 0.0, "Sales period could not be determined.")
 
