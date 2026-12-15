@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ImagePlus, Loader2, Trash2, X } from "lucide-react";
 import clsx from "clsx";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 
 /**
  * Dialog and form pieces shared by the Products, Inventory and admin screens.
@@ -43,7 +44,7 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-6">
       <button
-        className="fixed inset-0 bg-wine-deep/25 backdrop-blur-[2px]"
+        className="rm-glass-modal-veil fixed inset-0 backdrop-blur-[6px]"
         onClick={onClose}
         aria-label="Close dialog"
         tabIndex={-1}
@@ -54,7 +55,7 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={clsx(
-          "panel animate-fade-rise relative my-auto w-full overflow-hidden shadow-lift",
+          "panel rm-glass-modal animate-fade-rise relative my-auto w-full overflow-hidden shadow-lift",
           wide ? "max-w-3xl" : "max-w-lg",
         )}
       >
@@ -135,14 +136,14 @@ export function ConfirmDialog({
       onClose={onClose}
       footer={
         <>
-          <button className="btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
-          <button
-            className={clsx("btn-primary", danger && "!bg-critical hover:!bg-critical/90")}
+          <GlassButton onClick={onClose} disabled={busy}>Cancel</GlassButton>
+          <GlassButton material="tinted"
+            className={clsx("text-white", danger ? "bg-critical" : "bg-wine")}
             onClick={onConfirm}
             disabled={busy}
           >
             {busy ? <Busy /> : confirmLabel}
-          </button>
+          </GlassButton>
         </>
       }
     >

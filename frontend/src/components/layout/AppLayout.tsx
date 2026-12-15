@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   Bell, Boxes, ChevronDown, Database, FileText, Image, LayoutDashboard,
   LineChart, LogOut, Megaphone, Menu, Moon, Package, Palette, RefreshCw,
@@ -110,6 +110,7 @@ export default function AppLayout() {
   const { user, activeStore, setActiveStore, signOut, can } = useAuth();
   const { branding } = useBranding();
   const navigate = useNavigate();
+  const location = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const [dark, setDark] = useState(
     () => localStorage.getItem("rm.theme") === "dark",
@@ -261,7 +262,7 @@ export default function AppLayout() {
               screen. A boundary above AppLayout would unmount the entire shell
               on every navigation, which reads as the app reloading. */}
           <Suspense fallback={<Spinner label="Loading…" />}>
-            <Outlet />
+            <div key={location.pathname} className="rm-route-enter"><Outlet /></div>
           </Suspense>
         </main>
       </div>
@@ -273,11 +274,11 @@ function StorePicker({ stores, active, onPick }: any) {
   const [open, setOpen] = useState(false);
   return (
     <div className="relative">
-      <button className="btn-ghost gap-2 px-3 py-2" onClick={() => setOpen((v) => !v)}>
+      <GlassButton size="sm" className="gap-2 !px-3" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <StoreIcon className="h-4 w-4 text-ink-muted" />
         <span className="max-w-[9rem] truncate">{active?.name ?? "All stores"}</span>
         <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
-      </button>
+      </GlassButton>
       {open && (
         <>
           <button className="fixed inset-0 z-10" onClick={() => setOpen(false)} tabIndex={-1} />

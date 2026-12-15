@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { GlassCounter } from "@/components/liquid-glass/glass-counter";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
@@ -404,10 +406,10 @@ const TONE: Record<string, string> = {
 function Kpi({ label, value, tone }: { label: string; value: string; tone?: string }) {
   const color = (tone && TONE[tone]) ?? "text-ink";
   return (
-    <div className="panel px-4 py-3.5">
+    <GlassCard className="rm-glass-kpi panel px-4 py-3.5" tint={0.9}>
       <p className="text-micro text-ink-muted">{label}</p>
       <p className={`mt-1 font-display text-xl font-semibold tnum ${color}`}>{value}</p>
-    </div>
+    </GlassCard>
   );
 }
 
@@ -416,7 +418,7 @@ function MiniStat({ label, value, tone = "" }: { label: string; value: number; t
     <div className="panel px-4 py-3">
       <p className="text-micro text-ink-muted">{label}</p>
       <p className={`mt-1 font-display text-lg font-semibold tnum ${TONE[tone] ?? ""}`}>
-        {value.toLocaleString("en-IN")}
+        {Number.isFinite(value) ? <GlassCounter value={value} locales="en-IN" follow /> : "—"}
       </p>
     </div>
   );

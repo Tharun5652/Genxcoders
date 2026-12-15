@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
 import { ArrowRight, FlaskConical, Info } from "lucide-react";
 import { api, ApiError, Product, Store } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
@@ -133,11 +134,7 @@ export default function WhatIf() {
           <label className="mb-1.5 block text-micro font-medium text-ink-muted">
             Demand change: {demandPct > 0 ? "+" : ""}{demandPct}%
           </label>
-          <input
-            type="range" min={-50} max={100} step={5} value={demandPct}
-            onChange={(e) => setDemandPct(Number(e.target.value))}
-            className="w-full accent-wine"
-          />
+          <RangeSlider label="Demand change (%)" min={-50} max={100} step={5} value={demandPct} onChange={setDemandPct} color="#7A1F2B" showValue={false} />
         </div>
 
         <div>

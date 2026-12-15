@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
 import {
   ArrowRight, Boxes, Database, Image, Megaphone, Package, Palette, ScrollText,
   Settings, ShieldCheck, Store as StoreIcon, Truck, Users,
@@ -158,9 +159,9 @@ export default function AdminHome() {
 
 function Stat({ label, value, tone = "" }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="panel px-4 py-3.5">
+    <GlassCard className="panel rm-glass-kpi px-4 py-3.5" tint={0.9}>
       <p className="text-micro text-ink-muted">{label}</p>
       <p className={`mt-1 font-display text-xl font-semibold tnum ${tone}`}>{value}</p>
-    </div>
+    </GlassCard>
   );
 }
