@@ -794,7 +794,7 @@ function turnBehindWave({ point, keep, under, span, above, work, change, S, from
   /** Both pages are in the wave: the old one ahead of the front, the new one behind it. Not so: the wave bends the page that is there. */
   let two = false
 
-  let transition: ViewTransition | null = null
+  let transition: Pick<ViewTransition, 'finished' | 'ready' | 'skipTransition'> | null = null
   let keptFade: Animation | null = null
   /** What carries a view transition name of its own, on either page (`unname`). */
   const unnamed = new Set<Element>()
@@ -1319,7 +1319,7 @@ export function sweepPage({ at: point, keep, under = keep, span, above, tune, wo
   let breakFrom = 1
   let now = { gather: leanFrom, haze: hazeFrom, progress: 0, strength: 0 }
 
-  let transition: ViewTransition | null = null
+  let transition: Pick<ViewTransition, 'finished' | 'ready' | 'skipTransition'> | null = null
   let clips: Animation[] = []
   /** What carries a view transition name of its own, on either page (`unname`). */
   const unnamed = new Set<Element>()

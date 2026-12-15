@@ -145,7 +145,7 @@ export default function VerifyOtp({ purpose = "signup" }: { purpose?: "signup" |
             {digits.map((digit, index) => (
               <input
                 key={index}
-                ref={(el) => (inputs.current[index] = el)}
+                ref={(el) => { inputs.current[index] = el; }}
                 value={digit}
                 onChange={(e) => setDigit(index, e.target.value)}
                 onKeyDown={(e) => onKeyDown(index, e)}
