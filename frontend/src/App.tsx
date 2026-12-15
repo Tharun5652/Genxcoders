@@ -1,4 +1,4 @@
-import { lazy } from "react";
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth, Permission } from "@/context/AuthContext";
 import { Spinner } from "@/components/ui/primitives";
@@ -20,6 +20,7 @@ import OAuthCallback from "@/pages/auth/OAuthCallback";
  * take too long to load". Splitting on the route boundary means a screen costs
  * its own code and nothing else's.
  */
+const GlassStudio = lazy(() => import("@/pages/GlassStudio"));
 const Dashboard = lazy(() => import("@/pages/app/Dashboard"));
 const Inventory = lazy(() => import("@/pages/app/Inventory"));
 const Replenishment = lazy(() => import("@/pages/app/Replenishment"));
@@ -71,6 +72,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Navigate to="/app" replace />} />
 
+      <Route path="/glass-studio" element={<Suspense fallback={<Spinner label="Loading glass studio…" />}><GlassStudio /></Suspense>} />
       <Route path="/sign-in" element={<PublicOnly><SignIn /></PublicOnly>} />
       <Route path="/sign-up" element={<PublicOnly><SignUp /></PublicOnly>} />
       <Route path="/verify" element={<VerifyOtp purpose="signup" />} />
