@@ -139,7 +139,7 @@ export default function AppLayout() {
   const showPicker = allStores.length > 1;
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="rm-glass-shell min-h-screen lg:flex">
       {navOpen && (
         <button
           className="fixed inset-0 z-30 bg-black/60 lg:hidden"
@@ -150,7 +150,7 @@ export default function AppLayout() {
 
       <nav
         className={clsx(
-          "print:hidden fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-canvas-tint",
+          "rm-glass-nav print:hidden fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-canvas-tint",
           "transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0",
           navOpen ? "translate-x-0" : "-translate-x-full",
         )}
@@ -186,7 +186,7 @@ export default function AppLayout() {
                           clsx(
                             "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors",
                             isActive
-                              ? "bg-peach-light font-medium text-wine shadow-[inset_2px_0_0_#7A1F2B]"
+                              ? "rm-glass-active bg-peach-light font-medium text-wine shadow-[inset_2px_0_0_#7A1F2B]"
                               : "text-ink-muted hover:bg-surface-hover hover:text-ink",
                           )
                         }
@@ -213,7 +213,7 @@ export default function AppLayout() {
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="print:hidden sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-canvas/80 px-4 backdrop-blur-luxe sm:px-6">
+        <header className="rm-glass-header print:hidden sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-canvas/80 px-4 backdrop-blur-luxe sm:px-6">
           <button className="btn-quiet p-2 lg:hidden" onClick={() => setNavOpen(true)}
                   aria-label="Open navigation">
             <Menu className="h-4.5 w-4.5" />
