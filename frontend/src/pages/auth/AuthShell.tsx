@@ -84,11 +84,11 @@ export function AuthShell({
         </p>
       </aside>
 
-      <main className="relative flex items-center justify-center px-5 py-12 sm:px-10">
+      <main className="rm-glass-auth relative flex items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-[26rem]">
           <div className="mb-8 lg:hidden"><Brand tone="dark" /></div>
 
-          <div className="glass animate-fade-rise p-7 sm:p-9">
+          <div className="glass rm-glass-auth-card animate-fade-rise p-7 sm:p-9">
             {branding.login_announcement && (
               <p className="mb-5 rounded-xl border border-peach/50 bg-peach-light/70 px-3.5 py-2.5 text-micro leading-relaxed text-wine">
                 {branding.login_announcement}
