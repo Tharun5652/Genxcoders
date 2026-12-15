@@ -101,3 +101,81 @@
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Liquid Glass-inspired styling, intentionally CSS-only.
+   Keep data-dense surfaces solid; no WebGL or dependency upgrade required. */
+.rm-glass-shell {
+  background-image: radial-gradient(ellipse at 92% 2%, rgba(243,165,139,.16), transparent 40%),
+                    radial-gradient(ellipse at 15% 18%, rgba(248,199,181,.14), transparent 35%);
+}
+.rm-glass-auth {
+  background-image: radial-gradient(ellipse at 12% 12%, rgba(248,199,181,.65), transparent 46%),
+                    radial-gradient(ellipse at 95% 86%, rgba(122,31,43,.12), transparent 43%);
+}
+.rm-glass-auth-card {
+  background: rgba(255,255,255,.88);
+  border: 1px solid rgba(255,255,255,.9);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95),
+              0 20px 60px -25px rgba(90,20,32,.32), 0 4px 16px -8px rgba(90,20,32,.18);
+}
+.rm-glass-nav, .rm-glass-header { background-color: #faf4f1; }
+.rm-glass-header { box-shadow: 0 6px 24px -16px rgba(90,20,32,.3); }
+.rm-glass-active {
+  background-image: linear-gradient(145deg, rgba(255,255,255,.66), transparent 72%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), inset 2px 0 0 #7a1f2b,
+              0 3px 10px -6px rgba(90,20,32,.28);
+}
+.rm-glass-shell .btn-ghost, .rm-glass-auth .btn-ghost {
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 3px 8px -5px rgba(90,20,32,.22);
+}
+.rm-glass-shell .btn-primary, .rm-glass-auth .btn-primary {
+  border-radius: 999px;
+  background-image: linear-gradient(160deg, #923848 0%, #7a1f2b 44%, #5a1420 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 5px 16px -6px rgba(90,20,32,.55);
+}
+.rm-glass-auth .field { border-radius: 1rem; }
+html.dark .rm-glass-shell {
+  background-image: radial-gradient(ellipse at 92% 2%, rgba(122,31,43,.2), transparent 42%);
+}
+html.dark .rm-glass-auth {
+  background-image: radial-gradient(ellipse at 12% 12%, rgba(122,31,43,.35), transparent 46%);
+}
+html.dark .rm-glass-auth-card {
+  background: rgba(39,25,30,.94);
+  border-color: rgba(255,255,255,.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 20px 60px -25px rgba(0,0,0,.65);
+}
+html.dark .rm-glass-header, html.dark .rm-glass-nav { background-color: #24191d; }
+html.dark .rm-glass-active {
+  color: #ffd9ca;
+  background-color: #50242e;
+  background-image: linear-gradient(145deg, rgba(255,255,255,.09), transparent 72%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.13), inset 2px 0 0 #f3a58b;
+}
+html.dark .rm-glass-shell .btn-ghost, html.dark .rm-glass-auth .btn-ghost {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .rm-glass-auth-card, .rm-glass-header, .rm-glass-nav {
+    backdrop-filter: blur(18px) saturate(135%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+  }
+  .rm-glass-auth-card { background-color: rgba(255,255,255,.76); }
+  .rm-glass-header { background-color: rgba(250,244,241,.87); }
+  .rm-glass-nav { background-color: rgba(250,244,241,.94); }
+  html.dark .rm-glass-auth-card { background-color: rgba(39,25,30,.87); }
+  html.dark .rm-glass-header { background-color: rgba(36,25,29,.90); }
+  html.dark .rm-glass-nav { background-color: rgba(36,25,29,.96); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .rm-glass-auth-card, .rm-glass-header, .rm-glass-nav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: #faf4f1;
+  }
+  html.dark .rm-glass-auth-card, html.dark .rm-glass-header, html.dark .rm-glass-nav {
+    background-color: #24191d;
+  }
+}
