@@ -8,6 +8,7 @@ import { signInWithGoogle, supabaseConfigured } from "@/lib/supabase";
 import { ErrorNote } from "@/components/ui/primitives";
 import { Turnstile, turnstileConfigured } from "@/components/ui/Turnstile";
 import { AuthShell } from "./AuthShell";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -198,7 +199,7 @@ export default function SignIn() {
           <div className="pt-1"><Turnstile onToken={handleToken} /></div>
         )}
 
-        <button type="submit" className="btn-primary relative w-full overflow-hidden" disabled={busy}>
+        <GlassButton type="submit" size="lg" material="tinted" className="relative w-full bg-wine text-white" disabled={busy}>
           {busy && phase !== "success" && (
             <span
               aria-hidden
@@ -213,7 +214,7 @@ export default function SignIn() {
                 : <ShieldCheck className="h-4 w-4" />}
             {label}
           </span>
-        </button>
+        </GlassButton>
 
         <p className="pt-1 text-center text-micro leading-relaxed text-ink-faint">
           Protected by encrypted sign-in. Your session is scoped to the stores

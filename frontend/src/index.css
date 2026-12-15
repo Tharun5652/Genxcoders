@@ -1,6 +1,6 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../tailwind.config.js";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root { color-scheme: light; }
@@ -67,17 +67,17 @@
   }
 
   .btn-primary {
-    @apply btn text-white shadow-[0_2px_10px_-2px_rgba(90,20,32,.4)]
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all duration-200 disabled:opacity-45 disabled:cursor-not-allowed active:scale-[.985] text-white shadow-[0_2px_10px_-2px_rgba(90,20,32,.4)]
            hover:shadow-[0_6px_20px_-4px_rgba(90,20,32,.5)];
     background: linear-gradient(135deg, theme("colors.wine.DEFAULT"), theme("colors.wine.deep"));
   }
 
   .btn-ghost {
-    @apply btn border border-line bg-white/60 text-ink hover:bg-white hover:border-line-strong;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all duration-200 disabled:opacity-45 disabled:cursor-not-allowed active:scale-[.985] border border-line bg-white/60 text-ink hover:bg-white hover:border-line-strong;
   }
   html.dark .btn-ghost { @apply bg-white/5 border-white/10 text-white hover:bg-white/10; }
 
-  .btn-quiet { @apply btn px-3 py-2 text-ink-muted hover:bg-canvas-tint hover:text-ink; }
+  .btn-quiet { @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-medium transition-all duration-200 disabled:opacity-45 disabled:cursor-not-allowed active:scale-[.985] px-3 py-2 text-ink-muted hover:bg-canvas-tint hover:text-ink; }
   html.dark .btn-quiet { @apply hover:bg-white/10; }
 
   .chip {

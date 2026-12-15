@@ -7,6 +7,7 @@ import {
   Sun, TriangleAlert, Truck, Users, Warehouse, ClipboardList, X,
 } from "lucide-react";
 import clsx from "clsx";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { useAuth, ROLE_LABEL, Permission } from "@/context/AuthContext";
 import type { Role } from "@/lib/api";
 import { useBranding } from "@/lib/branding";
@@ -228,20 +229,21 @@ export default function AppLayout() {
           )}
 
           <GlobalSearch />
+          <GlassButton asChild size="sm" className="hidden sm:inline-flex"><NavLink to="/glass-studio">Glass studio</NavLink></GlassButton>
 
           <div className="ml-auto flex items-center gap-1">
-            <button className="btn-quiet p-2" onClick={() => setDark((v) => !v)}
+            <GlassButton size="sm" className="!px-2" onClick={() => setDark((v) => !v)}
                     aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}>
               {dark ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
-            </button>
+            </GlassButton>
 
-            <button className="btn-quiet relative p-2" onClick={() => navigate("/app/alerts")}
+            <GlassButton size="sm" className="relative !px-2" onClick={() => navigate("/app/alerts")}
                     aria-label={`Alerts, ${alertCount} open`}>
               <Bell className="h-4.5 w-4.5" />
               {alertCount > 0 && (
                 <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-critical ring-2 ring-canvas" />
               )}
-            </button>
+            </GlassButton>
 
             <ProfileMenu onSignOut={() => { signOut(); navigate("/sign-in"); }} />
           </div>
@@ -311,7 +313,7 @@ function GlobalSearch() {
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<any>(null);
   const navigate = useNavigate();
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     window.clearTimeout(timer.current);
