@@ -147,7 +147,7 @@ const STATUS_HINT: Record<number, string> = {
   404: "The path exists in the frontend but not the backend — check the /api prefix.",
   500: "The uvicorn terminal has the full traceback.",
   408: "The request reached the backend — it just hadn't finished. This is not a connection problem.",
-  502: "The backend is up but Supabase (database or storage) didn't answer.",
+  502: "The backend is up but the database or file storage didn't answer.",
 };
 
 /**

@@ -2,7 +2,6 @@ import logging
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from supabase import Client, create_client
 
 log = logging.getLogger("retailmind.config")
 
@@ -24,10 +23,16 @@ class Settings(BaseSettings):
     app_name: str = "RetailMind AI"
     environment: str = "development"
 
-    supabase_url: str
-    supabase_anon_key: str
-    supabase_service_role_key: str
-    supabase_jwt_secret: str = ""
+    aws_region: str = "ap-south-1"
+    cognito_user_pool_id: str
+    cognito_client_id: str
+    # PostgREST listens on this machine only. The secret signs its short-lived
+    # tokens and must never leave the server.
+    postgrest_url: str = "http://127.0.0.1:3000"
+    postgrest_jwt_secret: str
+    files_bucket: str
+    # Public address of the bucket's media/ folder, e.g. https://example.com/media
+    media_base_url: str
 
     cors_origins: str = ",".join(DEV_ORIGINS)
 
@@ -35,15 +40,8 @@ class Settings(BaseSettings):
     # lives in the frontend env. Leave blank to disable in local development.
     turnstile_secret_key: str = ""
 
-    # Where Supabase sends the browser back after Google sign-in.
+    # Where Cognito sends the browser back after Google sign-in.
     oauth_redirect_url: str = "http://localhost:5173/auth/callback"
-
-    # Where Supabase sends the browser back after an email confirmation link is
-    # clicked (the sign-up verification email). Must be allow-listed under
-    # Supabase -> Authentication -> URL Configuration -> Redirect URLs. It is
-    # deliberately configurable so a production deploy never bakes localhost
-    # into verification emails.
-    auth_redirect_url: str = "http://localhost:5173/auth/callback"
 
     # ------------------------------------------------------------ order email
     #
@@ -62,6 +60,10 @@ class Settings(BaseSettings):
     # store has no notification_email and no admin/inventory-manager profile
     # can be found for it. Never put a real address in .env.example.
     order_notification_emails: str = ""
+
+    @property
+    def cognito_issuer(self) -> str:
+        return f"https://cognito-idp.{self.aws_region}.amazonaws.com/{self.cognito_user_pool_id}"
 
     @property
     def email_enabled(self) -> bool:
@@ -93,54 +95,25 @@ def get_settings() -> Settings:
     return Settings()  # type: ignore[call-arg]
 
 
+class ServiceClient:
+    """Full-access client. Bypasses RLS — only use behind a verified role check."""
+
+    def table(self, name: str):
+        from .aws import service_database
+        return service_database().table(name)
+
+    @property
+    def storage(self):
+        from .aws import Storage
+        return Storage()
+
+
 @lru_cache
-def service_client() -> Client:
-    """Service-role client. Bypasses RLS — only use behind a verified role check."""
-    s = get_settings()
-    return create_client(s.supabase_url, s.supabase_service_role_key)
+def service_client() -> ServiceClient:
+    return ServiceClient()
 
 
-# Buckets the app needs, with the privacy each feature expects.
-REQUIRED_BUCKETS = {
-    "product-images": {"public": True},
-    "imports": {"public": False},
-    "website-media": {"public": True},
-}
-
-
-def ensure_storage_buckets() -> None:
-    """Create any missing storage buckets at startup.
-
-    A missing bucket used to surface mid-request as "The bucket has not been
-    created". The service-role key can create buckets, so the server now fixes
-    the gap itself on boot (and the migration 0005 does it idempotently too).
-    """
-    try:
-        svc = service_client()
-        existing = {b["id"] for b in svc.storage.list_buckets()}
-        for bucket, options in REQUIRED_BUCKETS.items():
-            if bucket in existing:
-                continue
-            try:
-                svc.storage.create_bucket(bucket, options=options)
-                log.info("Created storage bucket '%s'.", bucket)
-            except Exception as exc:
-                message = str(exc).lower()
-                if "already exists" in message or "duplicate" in message:
-                    continue
-                log.warning("Couldn't create storage bucket '%s': %s", bucket, exc)
-    except Exception as exc:
-        log.warning("Couldn't verify storage buckets at startup: %s", exc)
-
-
-def anon_client() -> Client:
-    s = get_settings()
-    return create_client(s.supabase_url, s.supabase_anon_key)
-
-
-def user_client(access_token: str) -> Client:
+def user_client(user_id: str):
     """Client acting as the signed-in user, so RLS applies normally."""
-    s = get_settings()
-    client = create_client(s.supabase_url, s.supabase_anon_key)
-    client.postgrest.auth(access_token)
-    return client
+    from .aws import database
+    return database("authenticated", user_id)

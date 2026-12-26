@@ -6,7 +6,8 @@ from fastapi import (APIRouter, Body, Depends, File, HTTPException, Query,
                      UploadFile, status)
 from pydantic import BaseModel, Field
 
-from ..core.config import get_settings, service_client
+from ..core import aws
+from ..core.config import service_client
 from ..core.db import db_error, utcnow_iso
 from ..core.security import (CurrentUser, audit, current_user, require_admin,
                              require_staff, require_super)
@@ -297,18 +298,10 @@ async def upload_image(product_id: str, file: UploadFile = File(...),
         svc.storage.from_("product-images").upload(
             key, content, {"content-type": content_type, "upsert": "true"})
     except Exception as exc:
-        message = str(exc)
-        if "bucket" in message.lower() and "not found" in message.lower():
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST,
-                "The 'product-images' storage bucket doesn't exist. Run "
-                "supabase/migrations/0002_rls.sql, or create a public bucket "
-                "called 'product-images' in Supabase Storage.") from exc
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY,
-            f"Supabase Storage rejected the upload: {message[:200]}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY,
+                            "The image couldn't be stored. Try again.") from exc
 
-    url = f"{get_settings().supabase_url}/storage/v1/object/public/product-images/{key}"
+    url = aws.public_url("product-images", key)
 
     try:
         svc.table("product_images").update({"is_primary": False}).eq(
@@ -595,15 +588,23 @@ class ResetUserPasswordIn(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+def _email_of(user_id: str) -> str:
+    rows = (service_client().table("profiles").select("email")
+            .eq("id", user_id).limit(1).execute()).data
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That user doesn't exist.")
+    return rows[0]["email"]
+
+
 @router.post("/users/{user_id}/reset-password")
 def reset_user_password(user_id: str, payload: ResetUserPasswordIn,
                         admin: CurrentUser = Depends(require_super)):
-    """Super admin sets/resets a user's password via Supabase Auth."""
+    """Super admin sets/resets a user's password in Cognito."""
     from .auth import check_password_strength
     check_password_strength(payload.password)
-    svc = service_client()
+    email = _email_of(user_id)
     try:
-        svc.auth.admin.update_user_by_id(user_id, {"password": payload.password})
+        aws.set_password(email, payload.password)
     except Exception as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
                             f"Password could not be updated: {exc}") from exc
@@ -641,7 +642,7 @@ def delete_user(user_id: str, admin: CurrentUser = Depends(require_super)):
                 "before deleting it, or deactivate the account instead.")
 
     try:
-        svc.auth.admin.delete_user(user_id)
+        aws.delete_user(profile["email"])
     except Exception as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
                             f"The account couldn't be deleted: {exc}") from exc

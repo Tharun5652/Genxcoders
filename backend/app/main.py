@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from .core.config import ensure_storage_buckets, get_settings
+from .core.config import get_settings
 from .core.db import describe_db_error
 from .routers import (auth, catalog, exports, imports, intelligence,
                       site_admin, warehouse, workflow)
@@ -132,7 +132,4 @@ for router in (auth.router, catalog.router, imports.router,
 
 @app.on_event("startup")
 def announce():
-    # A missing storage bucket used to surface mid-request as "The bucket has
-    # not been created". Create them up front so the first upload just works.
-    ensure_storage_buckets()
     log.info("%s ready. CORS origins: %s", settings.app_name, ", ".join(settings.cors_list))

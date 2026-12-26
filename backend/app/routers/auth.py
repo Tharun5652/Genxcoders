@@ -1,27 +1,21 @@
-"""Authentication.
+"""Authentication, backed by Amazon Cognito.
 
-OTP codes are generated, emailed and verified by Supabase Auth. This service
-never sees, stores or returns a code — there is no endpoint that can leak one.
-
-Flow pairing matters and is easy to get wrong. Each send has exactly one
-matching verify type:
-
-    sign_up()                 -> verify_otp(type="signup")
-    resend(type="signup")     -> verify_otp(type="signup")
-    reset_password_email()    -> verify_otp(type="recovery")
-    sign_in_with_otp()        -> verify_otp(type="magiclink")
-
-Sending a recovery mail and verifying it as a magic link (or the reverse) fails
-with "Token has expired or is invalid" even when the code is correct.
+Codes are generated, emailed and checked by Cognito. This service never logs or
+stores one, and never stores a password.
 """
 from __future__ import annotations
 
+import time
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, EmailStr, Field
 
 from ..core.db import utcnow_iso
-from ..core.config import anon_client, get_settings, service_client
-from ..core.security import CurrentUser, audit, current_user, require_super
+from ..core import aws
+from ..core.config import get_settings, service_client
+from ..core.security import CurrentUser, audit, bearer, current_user, require_super
 from ..services.captcha import verify_captcha
 from ..services.profiles import ensure_profile, public_user
 
@@ -113,23 +107,11 @@ def auth_config():
 
 @router.post("/sign-up", status_code=201)
 async def sign_up(payload: SignUpIn, request: Request):
-    """Creates the account and triggers Supabase to email a six-digit code."""
+    """Creates the account and triggers Cognito to email a six-digit code."""
     await verify_captcha(payload.captcha_token, client_ip(request))
     check_password_strength(payload.password)
     try:
-        anon_client().auth.sign_up({
-            "email": payload.email,
-            "password": payload.password,
-            "options": {
-                "data": {"full_name": payload.full_name},
-                # Point the confirmation-link email at the app's callback page
-                # instead of the raw Site URL, so a user who clicks the link in
-                # the email completes verification inside the app. In local
-                # development this is http://localhost:5173/auth/callback; set
-                # AUTH_REDIRECT_URL to the real domain in production.
-                "email_redirect_to": get_settings().auth_redirect_url,
-            },
-        })
+        aws.sign_up(payload.email, payload.password, payload.full_name)
     except Exception as exc:
         message = str(exc)
         if "already registered" in message.lower() or "already been" in message.lower():
@@ -137,14 +119,14 @@ async def sign_up(payload: SignUpIn, request: Request):
                                 "An account already exists for this email.") from exc
         raise HTTPException(status.HTTP_400_BAD_REQUEST, message) from exc
 
-    return {"message": f"We sent a six-digit code to {payload.email}. It expires in 10 minutes.",
+    return {"message": f"We sent a six-digit code to {payload.email}.",
             "purpose": "signup"}
 
 
 @router.post("/resend-otp")
 async def resend_otp(payload: EmailIn):
     try:
-        anon_client().auth.resend({"type": "signup", "email": payload.email})
+        aws.resend_code(payload.email)
     except Exception as exc:
         text = str(exc).lower()
         if "rate" in text or "seconds" in text:
@@ -159,117 +141,67 @@ async def resend_otp(payload: EmailIn):
 
 @router.post("/verify-otp")
 def verify_otp(payload: VerifyOtpIn):
-    """Exchanges a valid code for a session. Supabase enforces expiry and attempts."""
+    """Confirms a new account, or carries a recovery code to the new-password screen."""
+    if payload.purpose == "recovery":
+        # Cognito checks this code when the new password is submitted.
+        return {"access_token": aws.recovery_ticket(payload.email, payload.token),
+                "refresh_token": None}
     try:
-        result = anon_client().auth.verify_otp({
-            "email": payload.email,
-            "token": payload.token,
-            "type": payload.purpose,
-        })
-    except Exception as exc:
-        message = str(exc).lower()
-        if "expired" in message:
-            raise HTTPException(status.HTTP_410_GONE,
-                                "That code has expired. Request a new one.") from exc
-        raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            "That code isn't valid. Check the digits and try again.") from exc
-
-    if not result.session or not result.user:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Verification did not return a session.")
-
-    profile, created = ensure_profile(
-        result.user.id,
-        result.user.email or payload.email,
-        (result.user.user_metadata or {}).get("full_name"),
-        email_verified=True,
-    )
-
-    return {
-        "access_token": result.session.access_token,
-        "refresh_token": result.session.refresh_token,
-        "expires_at": result.session.expires_at,
-        "user": public_user(profile),
-        "profile_created": created,
-    }
+        aws.confirm_sign_up(payload.email, payload.token)
+    except aws.AuthError as exc:
+        expired = "expired" in str(exc).lower()
+        raise HTTPException(
+            status.HTTP_410_GONE if expired else status.HTTP_400_BAD_REQUEST,
+            "That code has expired. Request a new one." if expired else
+            "That code isn't valid. Check the digits and try again.") from exc
+    # Confirming proves the email but not the password, so sign-in comes next.
+    return {"access_token": None, "refresh_token": None}
 
 
 # ---------------------------------------------------------------- sign in
+
+
+def _open_session(token: str) -> dict:
+    """Resolves the profile behind a verified token and records the sign-in."""
+    try:
+        person = aws.identity(token)
+    except aws.AuthError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
+    profile, created = ensure_profile(
+        person.id, person.email, person.full_name, email_verified=True)
+    if not profile["is_active"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "This account has been deactivated. Contact an administrator.")
+    service_client().table("profiles").update(
+        {"last_login_at": utcnow_iso()}).eq("id", profile["id"]).execute()
+    return {"user": public_user(profile), "profile_created": created}
 
 
 @router.post("/sign-in")
 async def sign_in(payload: SignInIn, request: Request):
     await verify_captcha(payload.captcha_token, client_ip(request))
     try:
-        result = anon_client().auth.sign_in_with_password(
-            {"email": payload.email, "password": payload.password})
-    except Exception as exc:
-        message = str(exc).lower()
-        if "not confirmed" in message or "confirm" in message:
+        tokens = await run_in_threadpool(aws.sign_in, payload.email, payload.password)
+    except aws.AuthError as exc:
+        message = str(exc)
+        if "not confirmed" in message.lower():
             raise HTTPException(status.HTTP_403_FORBIDDEN,
                                 "Verify your email before signing in.") from exc
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED,
-                            "Email or password is incorrect.") from exc
+        code = (status.HTTP_429_TOO_MANY_REQUESTS if "rate limit" in message
+                else status.HTTP_401_UNAUTHORIZED)
+        if "Google" in message:   # don't reveal which addresses have accounts
+            message = "Email or password is incorrect."
+        raise HTTPException(code, message) from exc
 
-    if not result.session or not result.user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email or password is incorrect.")
-
-    profile, created = ensure_profile(
-        result.user.id,
-        result.user.email or payload.email,
-        (result.user.user_metadata or {}).get("full_name"),
-        email_verified=result.user.email_confirmed_at is not None,
-    )
-
-    if not profile["is_active"]:
-        raise HTTPException(status.HTTP_403_FORBIDDEN,
-                            "This account has been deactivated. Contact an administrator.")
-
-    service_client().table("profiles").update(
-        {"last_login_at": utcnow_iso()}).eq("id", profile["id"]).execute()
-
-    return {
-        "access_token": result.session.access_token,
-        "refresh_token": result.session.refresh_token,
-        "expires_at": result.session.expires_at,
-        "user": public_user(profile),
-        "profile_created": created,
-    }
+    session = await run_in_threadpool(_open_session, tokens["IdToken"])
+    return {"access_token": tokens["IdToken"], "refresh_token": None,
+            "expires_at": int(time.time()) + tokens["ExpiresIn"], **session}
 
 
 @router.post("/session")
 def exchange_session(payload: SessionIn):
-    """Turns a Supabase session into an app session.
-
-    Used by the Google OAuth callback: supabase-js completes the redirect in the
-    browser, then hands the access token here so the profile, role and store
-    assignments are resolved by the same code path as password sign-in.
-    """
-    try:
-        result = anon_client().auth.get_user(payload.access_token)
-    except Exception as exc:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED,
-                            "That sign-in session isn't valid.") from exc
-
-    if not result or not result.user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "That sign-in session isn't valid.")
-
-    user = result.user
-    metadata = user.user_metadata or {}
-    profile, created = ensure_profile(
-        user.id,
-        user.email or "",
-        metadata.get("full_name") or metadata.get("name"),
-        email_verified=user.email_confirmed_at is not None,
-    )
-
-    if not profile["is_active"]:
-        raise HTTPException(status.HTTP_403_FORBIDDEN,
-                            "This account has been deactivated. Contact an administrator.")
-
-    service_client().table("profiles").update(
-        {"last_login_at": utcnow_iso()}).eq("id", profile["id"]).execute()
-
-    return {"user": public_user(profile), "profile_created": created}
+    """Completes Google sign-in through the same path as password sign-in."""
+    return _open_session(payload.access_token)
 
 
 # ---------------------------------------------------------------- recovery
@@ -284,7 +216,7 @@ async def forgot_password(payload: EmailIn, request: Request):
     """
     await verify_captcha(payload.captcha_token, client_ip(request))
     try:
-        anon_client().auth.reset_password_email(payload.email)
+        aws.send_recovery(payload.email)
     except Exception:
         pass
     return {"message": f"If an account exists for {payload.email}, a reset code is on its way.",
@@ -292,17 +224,16 @@ async def forgot_password(payload: EmailIn, request: Request):
 
 
 @router.post("/reset-password")
-def reset_password(payload: ResetPasswordIn, user: CurrentUser = Depends(current_user)):
-    """Called with the session returned by verify-otp using purpose='recovery'."""
+def reset_password(payload: ResetPasswordIn,
+                   creds: HTTPAuthorizationCredentials | None = Depends(bearer)):
+    """Sets a new password using the ticket from verify-otp (purpose='recovery')."""
     check_password_strength(payload.new_password)
     try:
-        service_client().auth.admin.update_user_by_id(
-            user.id, {"password": payload.new_password})
-    except Exception as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            f"Password could not be updated: {exc}") from exc
-
-    audit(user, "password.reset", "profile", user.id)
+        if creds is None or not aws.redeem_recovery(creds.credentials, payload.new_password):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED,
+                                "Request a reset code to change your password.")
+    except aws.AuthError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     return {"message": "Password updated. Sign in with your new password."}
 
 
@@ -330,8 +261,7 @@ def update_me(payload: UpdateProfileIn, user: CurrentUser = Depends(current_user
 def change_password(payload: ResetPasswordIn, user: CurrentUser = Depends(current_user)):
     check_password_strength(payload.new_password)
     try:
-        service_client().auth.admin.update_user_by_id(
-            user.id, {"password": payload.new_password})
+        aws.set_password(user.email, payload.new_password)
     except Exception as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     audit(user, "password.change", "profile", user.id)
@@ -354,7 +284,7 @@ class CreateUserIn(BaseModel):
 def create_user(payload: CreateUserIn, admin: CurrentUser = Depends(require_super)):
     """Create a user directly — no invitation email, no acceptance flow.
 
-    The password is handed to Supabase Auth (``admin.create_user``), which
+    The password is handed to Cognito, which
     hashes it server-side; this service never sees or stores a plain-text
     password. The account is confirmed immediately so the user can sign in
     with email + password right away.
@@ -362,13 +292,7 @@ def create_user(payload: CreateUserIn, admin: CurrentUser = Depends(require_supe
     check_password_strength(payload.password)
     svc = service_client()
     try:
-        created = svc.auth.admin.create_user({
-            "email": payload.email,
-            "password": payload.password,
-            "email_confirm": True,
-            "user_metadata": {"full_name": payload.full_name,
-                              "role_id": payload.role_id},
-        })
+        user_id = aws.create_user(payload.email, payload.full_name, payload.password)
     except Exception as exc:
         message = str(exc)
         if "already" in message.lower() and ("registered" in message.lower()
@@ -377,8 +301,7 @@ def create_user(payload: CreateUserIn, admin: CurrentUser = Depends(require_supe
                                 f"An account already exists for {payload.email}.") from exc
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
-    user_id = created.user.id
-    ensure_profile(user_id, payload.email, payload.full_name, email_verified=True)
+    ensure_profile(user_id, payload.email.lower(), payload.full_name, email_verified=True)
     svc.table("profiles").update({
         "full_name": payload.full_name,
         "role_id": payload.role_id,

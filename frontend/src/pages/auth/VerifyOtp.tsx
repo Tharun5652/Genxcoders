@@ -48,17 +48,16 @@ export default function VerifyOtp({ purpose = "signup" }: { purpose?: "signup" |
     setBusy(true);
     setError("");
     try {
-      const result = await api.post<{ access_token: string; refresh_token: string }>(
+      const result = await api.post<{ access_token: string | null }>(
         "/auth/verify-otp", { email, token: value, purpose },
       );
-      tokens.set(result.access_token, result.refresh_token);
+      if (result.access_token) tokens.set(result.access_token);
       setDone(true);
 
       if (purpose === "recovery") {
         setTimeout(() => navigate("/reset-password", { replace: true }), 700);
       } else {
-        await refresh();
-        setTimeout(() => navigate("/app", { replace: true }), 700);
+        setTimeout(() => navigate("/sign-in?verified=1", { replace: true }), 700);
       }
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Verification failed.";

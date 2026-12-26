@@ -1,21 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Check, Loader2 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { completeGoogleSignIn } from "@/lib/google";
 import { useAuth } from "@/context/AuthContext";
 import { ErrorNote } from "@/components/ui/primitives";
 import { AuthShell } from "./AuthShell";
 
-/**
- * Lands here after Google redirects back, and also after a sign-up/recovery
- * email link is clicked (the email's confirmation URL points here via
- * AUTH_REDIRECT_URL).
- *
- * supabase-js completes the PKCE exchange from the URL — either the OAuth
- * callback or the token_hash from an email link — then the session is handed
- * to the backend so profile, role and store assignments resolve through the
- * same path as password sign-in.
- */
+/** Google returns here through Cognito. The backend then resolves the profile. */
 export default function OAuthCallback() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -29,40 +20,8 @@ export default function OAuthCallback() {
     ran.current = true;
 
     (async () => {
-      if (!supabase) {
-        setError(new Error(
-          "Google sign-in isn't configured. Add VITE_SUPABASE_URL and " +
-          "VITE_SUPABASE_ANON_KEY to frontend/.env.",
-        ));
-        return;
-      }
-
       try {
-        let session = (await supabase.auth.getSession()).data.session;
-
-        // Email confirmation/recovery links carry ?token_hash=...&type=...
-        // instead of a completed session. Exchange the hash for a session.
-        const tokenHash = params.get("token_hash");
-        const linkType = params.get("type");
-        if (!session && tokenHash && linkType) {
-          const type = linkType === "signup" ? "email" : linkType as "email" | "recovery" | "invite" | "email_change";
-          const { data, error: verifyError } = await supabase.auth.verifyOtp({
-            token_hash: tokenHash,
-            type,
-          });
-          if (verifyError) throw new Error(verifyError.message);
-          session = data.session ?? (await supabase.auth.getSession()).data.session;
-        }
-
-        if (!session) {
-          throw new Error(
-            "The sign-in didn't return a session. This usually means the redirect " +
-            "URL isn't allow-listed in Supabase under Authentication → URL " +
-            "Configuration, or the link has expired — request a new code.",
-          );
-        }
-
-        await adoptSession(session.access_token, session.refresh_token);
+        await adoptSession(await completeGoogleSignIn(params));
         setDone(true);
         setTimeout(() => navigate("/app", { replace: true }), 500);
       } catch (cause) {

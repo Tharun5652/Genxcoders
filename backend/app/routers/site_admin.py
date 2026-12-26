@@ -17,7 +17,8 @@ from fastapi import (APIRouter, Body, Depends, File, HTTPException, Query,
                      UploadFile, status)
 from pydantic import BaseModel
 
-from ..core.config import get_settings, service_client
+from ..core import aws
+from ..core.config import service_client
 from ..core.db import db_error, utcnow_iso
 from ..core.security import CurrentUser, audit, current_user, require_super
 
@@ -284,17 +285,10 @@ async def upload_media(
         svc.storage.from_(BUCKET).upload(
             key, content, {"content-type": content_type, "upsert": "true"})
     except Exception as exc:
-        message = str(exc)
-        if "bucket" in message.lower() and "not found" in message.lower():
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST,
-                "The 'website-media' storage bucket doesn't exist. Run "
-                "supabase/migrations/0004_site_admin.sql to create it.") from exc
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY,
-            f"Supabase Storage rejected the upload: {message[:200]}") from exc
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY,
+                            "The image couldn't be stored. Try again.") from exc
 
-    url = f"{get_settings().supabase_url}/storage/v1/object/public/{BUCKET}/{key}"
+    url = aws.public_url(BUCKET, key)
     try:
         row = svc.table("site_media").insert({
             "filename": filename, "storage_path": key, "url": url,

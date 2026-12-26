@@ -66,7 +66,7 @@ def _fetch_file(import_id: str) -> tuple[bytes, str]:
     except Exception as exc:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
-            "The uploaded file couldn't be read back from Supabase Storage: "
+            "The uploaded file couldn't be read back from storage: "
             f"{str(exc)[:200]}") from exc
     return content, record["filename"]
 

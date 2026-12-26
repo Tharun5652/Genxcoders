@@ -79,27 +79,6 @@ def _prune_cache() -> None:
         pass
 
 
-def ensure_bucket() -> bool:
-    """Make sure the private `imports` bucket exists. True if it's usable."""
-    svc = service_client()
-    try:
-        svc.storage.get_bucket(BUCKET)
-        return True
-    except Exception:
-        pass
-
-    try:
-        svc.storage.create_bucket(BUCKET, options={"public": False})
-        log.info("Created private Supabase Storage bucket '%s'.", BUCKET)
-        return True
-    except Exception as exc:
-        message = str(exc).lower()
-        if "already exists" in message or "duplicate" in message:
-            return True
-        log.warning("Couldn't create the '%s' storage bucket: %s", BUCKET, exc)
-        return False
-
-
 def save(import_id: str, filename: str, content: bytes,
          content_type: str | None = None) -> tuple[str | None, str | None]:
     """Persist an upload. Returns (storage_path, warning).
@@ -114,11 +93,6 @@ def save(import_id: str, filename: str, content: bytes,
     path.write_bytes(content)
     _prune_cache()
 
-    if not ensure_bucket():
-        return None, ("The file was processed but couldn't be archived to Supabase "
-                      "Storage — the 'imports' bucket is missing and couldn't be "
-                      "created. Imports still work; the raw file just isn't kept.")
-
     storage_path = f"{import_id}/{name}"
     try:
         service_client().storage.from_(BUCKET).upload(
@@ -130,8 +104,8 @@ def save(import_id: str, filename: str, content: bytes,
         return storage_path, None
     except Exception as exc:
         log.warning("Storage upload failed for %s: %s", storage_path, exc)
-        return None, (f"The file was processed but couldn't be archived to Supabase "
-                      f"Storage ({str(exc)[:160]}). Imports still work; the raw "
+        return None, (f"The file was processed but couldn't be archived to S3 "
+                      f"storage ({str(exc)[:160]}). Imports still work; the raw "
                       "file just isn't kept.")
 
 

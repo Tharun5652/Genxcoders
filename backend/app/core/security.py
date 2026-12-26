@@ -1,37 +1,8 @@
 """Authentication, role guards and audit.
 
-## Why this file changed
-
-The behaviour is identical — same Supabase tokens, same roles, same guards, same
-row-level security. What changed is the cost of getting there.
-
-Every authenticated request previously performed **three blocking network round
-trips before the endpoint body ran**:
-
-1. ``service_client().auth.get_user(token)`` — an HTTPS call to Supabase Auth
-2. ``ensure_profile`` — a select on ``profiles`` (sometimes an update plus a
-   second select)
-3. a select on ``user_store_assignments``
-
-and it did them from an ``async def`` dependency. supabase-py is synchronous, so
-those calls blocked the event loop rather than yielding it: concurrent requests
-queued behind each other instead of overlapping. A dashboard that fires four
-requests paid roughly twelve serialised round trips before any real work began.
-
-Three changes fix that without altering the security model:
-
-* **Local verification first.** A Supabase access token is a signed JWT. When it
-  is HS256-signed we verify it against ``SUPABASE_JWT_SECRET`` — the setting was
-  already in the config and unused — which is a signature check, not a network
-  call. Asymmetric tokens (ES256/RS256), which cannot be verified with the
-  shared secret, fall back to the Auth API exactly as before. Either path
-  produces the same claims, and an invalid or expired token is still rejected.
-* **A short-lived identity cache.** The resolved profile and store list are
-  cached per token for 60 seconds, bounded in size, and never past the token's
-  own expiry. A role change takes at most a minute to apply, and the endpoints
-  that change roles clear the entry immediately.
-* **A synchronous dependency.** ``def`` rather than ``async def`` makes Starlette
-  run it in a worker thread, so the blocking client no longer stalls the loop.
+The browser sends a Cognito ID token. Its signature is checked locally, then the
+profile and store list are cached per token for 60 seconds so a screen that fires
+several requests does the lookup once. Endpoints that change roles clear the cache.
 """
 from __future__ import annotations
 
@@ -43,7 +14,8 @@ from typing import Any
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from .config import get_settings, service_client, user_client
+from . import aws
+from .config import service_client, user_client
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -111,108 +83,7 @@ class CurrentUser:
 
     def db(self):
         """RLS-scoped client for this user."""
-        return user_client(self.token)
-
-
-# ---------------------------------------------------------------- token verify
-
-
-def _verify_local(token: str) -> dict[str, Any] | None:
-    """Verify an HS256 Supabase token against the project JWT secret.
-
-    Returns None when the token isn't HS256 or the secret isn't usable, so the
-    caller falls back to the Auth API. None means "can't decide here" — a token
-    that *is* checkable and has expired raises rather than falling through.
-    """
-    secret = (get_settings().supabase_jwt_secret or "").strip()
-    if not secret:
-        return None
-
-    try:
-        from jose import jwt as jose_jwt
-        from jose.exceptions import ExpiredSignatureError, JWTError
-    except Exception:  # pragma: no cover - python-jose is in requirements.txt
-        return None
-
-    try:
-        header = jose_jwt.get_unverified_header(token)
-    except Exception:
-        return None
-
-    if (header or {}).get("alg") != "HS256":
-        # Asymmetric signing keys can't be checked with the shared secret.
-        return None
-
-    try:
-        claims = jose_jwt.decode(
-            token,
-            secret,
-            algorithms=["HS256"],
-            # Supabase sets aud="authenticated"; verifying it adds nothing here
-            # and breaks projects that customise it.
-            options={"verify_aud": False},
-        )
-    except ExpiredSignatureError as exc:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED, "Your session expired. Sign in again."
-        ) from exc
-    except JWTError:
-        # Wrong secret, or a token from another project. Let the Auth API decide
-        # rather than locking a correctly-configured user out.
-        return None
-
-    if not claims.get("sub"):
-        return None
-
-    metadata = claims.get("user_metadata") or {}
-    return {
-        "sub": str(claims["sub"]),
-        "email": claims.get("email") or metadata.get("email") or "",
-        "full_name": metadata.get("full_name") or metadata.get("name"),
-        "email_verified": bool(
-            claims.get("email_confirmed_at") or metadata.get("email_verified")
-        ),
-        "exp": claims.get("exp"),
-    }
-
-
-def _verify_remote(token: str) -> dict[str, Any]:
-    """Validate through Supabase Auth. Supports asymmetric signing (ES256 etc.)."""
-    try:
-        response = service_client().auth.get_user(token)
-        auth_user = response.user
-
-        if auth_user is None or not getattr(auth_user, "id", None):
-            raise HTTPException(
-                status.HTTP_401_UNAUTHORIZED,
-                "Invalid or expired token.",
-            )
-
-        metadata = getattr(auth_user, "user_metadata", None) or {}
-
-        return {
-            "sub": str(auth_user.id),
-            "email": getattr(auth_user, "email", None) or "",
-            "full_name": metadata.get("full_name"),
-            "email_verified": bool(getattr(auth_user, "email_confirmed_at", None)),
-            "exp": None,
-        }
-
-    except HTTPException:
-        raise
-
-    except Exception as exc:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "Invalid or expired token.",
-        ) from exc
-
-
-def _verify_token(token: str) -> dict[str, Any]:
-    local = _verify_local(token)
-    if local is not None:
-        return local
-    return _verify_remote(token)
+        return user_client(self.id)
 
 
 # ---------------------------------------------------------------- identity cache
@@ -286,25 +157,18 @@ def current_user(
     if cached is not None:
         return cached
 
-    claims = _verify_token(token)
-
-    user_id = claims.get("sub")
-
-    if not user_id:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "Token is missing a subject.",
-        )
+    try:
+        person = aws.identity(token)
+    except aws.AuthError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
+    user_id = person.id
 
     from ..services.profiles import ensure_profile, role_of
 
     svc = service_client()
 
     row, _ = ensure_profile(
-        user_id,
-        claims.get("email") or "",
-        claims.get("full_name"),
-        email_verified=bool(claims.get("email_verified")),
+        user_id, person.email, person.full_name, email_verified=True,
     )
 
     if not row["is_active"]:
@@ -338,7 +202,7 @@ def current_user(
         store_ids=store_ids,
     )
 
-    _cache_put(token, user, claims.get("exp"))
+    _cache_put(token, user, person.exp)
     return user
 
 

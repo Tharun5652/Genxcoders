@@ -4,7 +4,7 @@ import { Check, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError } from "@/lib/api";
 import { useBranding } from "@/lib/branding";
-import { signInWithGoogle, supabaseConfigured } from "@/lib/supabase";
+import { signInWithGoogle, googleConfigured } from "@/lib/google";
 import { ErrorNote } from "@/components/ui/primitives";
 import { Turnstile, turnstileConfigured } from "@/components/ui/Turnstile";
 import { AuthShell } from "./AuthShell";
@@ -128,7 +128,7 @@ export default function SignIn() {
           </p>
         )}
 
-        {supabaseConfigured && (
+        {googleConfigured && (
           <>
             <button
               type="button"

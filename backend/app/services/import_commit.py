@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from supabase import Client
+from postgrest import SyncPostgrestClient as Client
 
 from ..core.db import utcnow_iso
 from .import_engine import apply_mapping, clean_sku, to_date, to_number, to_text

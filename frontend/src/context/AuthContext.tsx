@@ -125,7 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { user: result.user, profileCreated: result.profile_created };
   }, [applyUser]);
 
-  /** Completes Google OAuth: hands the Supabase session to the backend, which
+  /** Completes Google OAuth: hands the session to the backend, which
    *  resolves profile, role and stores through the same path as password login. */
   const adoptSession = useCallback(async (accessToken: string, refreshToken?: string) => {
     tokens.set(accessToken, refreshToken, true);

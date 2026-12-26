@@ -11,7 +11,7 @@ import { Busy, ConfirmDialog, Field, Modal, SuccessNote } from "@/components/ui/
  *
  * Users are created directly by the super admin (name, email, password, role,
  * store, status) — there is no invitation email or acceptance flow. The
- * password goes straight to Supabase Auth and is never stored or shown here.
+ * password goes straight to Amazon Cognito and is never stored or shown here.
  */
 
 const ROLE_IDS: Record<number, Role> = {
@@ -456,7 +456,7 @@ function UserDialog({
                  onChange={(e) => setFullName(e.target.value)} />
         </Field>
 
-        <Field label="Email" hint="Changing the email updates it in Supabase Auth.">
+        <Field label="Email" hint="Changing the email updates it in Amazon Cognito.">
           <input className="field" type="email" value={email} disabled
                  title="Email changes are not supported here — use Reset/Set Password for access issues." />
         </Field>
@@ -545,7 +545,7 @@ function ResetPasswordDialog({
     <Modal
       open
       title={`Set password — ${profile.full_name ?? profile.email}`}
-      description="The new password is applied through Supabase Auth. Existing passwords are never shown."
+      description="The new password is applied through Amazon Cognito. Existing passwords are never shown."
       onClose={onClose}
       footer={
         <>
