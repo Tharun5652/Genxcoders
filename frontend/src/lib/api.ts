@@ -65,6 +65,12 @@ export const tokens = {
   },
 };
 
+/**
+ * Guest mode. While on, every request except sign-in and public branding is
+ * answered from fictional sample data (lib/demo.ts) and never reaches the server.
+ */
+export const guestMode = { on: false };
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -186,6 +192,12 @@ export interface RequestOptions extends RequestInit {
 }
 
 async function performRequest<T>(path: string, init: RequestOptions): Promise<T> {
+  if (guestMode.on && !path.startsWith("/auth/") && path !== "/site/branding") {
+    const { demoRequest } = await import("@/lib/demo");
+    if (init.signal?.aborted) throw new ApiError(-1, "Request cancelled.");
+    return demoRequest(path, (init.method ?? "GET").toUpperCase(), init.body) as T;
+  }
+
   const url = buildUrl(path);
   const headers = new Headers(init.headers);
 
@@ -334,6 +346,9 @@ export const api = {
  * JSON detail instead of a silent blob.
  */
 export async function downloadExcel(path: string, filename: string): Promise<void> {
+  if (guestMode.on) {
+    throw new ApiError(403, "You're viewing as a guest. Sign in to export files.");
+  }
   const headers = new Headers();
   const token = tokens.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -368,7 +383,9 @@ if (import.meta.env.DEV) {
 // ---------------------------------------------------------------- types
 
 export type Role =
-  | "super_admin" | "admin" | "inventory_manager" | "store_manager" | "warehouse";
+  | "super_admin" | "admin" | "inventory_manager" | "store_manager" | "warehouse"
+  /** Not signed in: sees sample data only. Never issued by the backend. */
+  | "guest";
 
 export interface Store {
   id: string;

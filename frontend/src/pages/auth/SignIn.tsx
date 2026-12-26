@@ -16,7 +16,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type Phase = "idle" | "authenticating" | "loading-profile" | "success";
 
 export default function SignIn() {
-  const { signIn, config } = useAuth();
+  const { signIn, config, continueAsGuest } = useAuth();
   const { branding } = useBranding();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -215,6 +215,15 @@ export default function SignIn() {
             {label}
           </span>
         </GlassButton>
+
+        <button
+          type="button"
+          className="btn-ghost w-full"
+          disabled={busy || googleBusy}
+          onClick={() => { continueAsGuest(); navigate("/app"); }}
+        >
+          <Eye className="h-4 w-4" /> View as guest
+        </button>
 
         <p className="pt-1 text-center text-micro leading-relaxed text-ink-faint">
           Protected by encrypted sign-in. Your session is scoped to the stores

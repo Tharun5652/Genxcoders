@@ -107,7 +107,7 @@ export function BrandMark({ branding, dark }: { branding: Branding; dark?: boole
 }
 
 export default function AppLayout() {
-  const { user, activeStore, setActiveStore, signOut, can } = useAuth();
+  const { user, isGuest, activeStore, setActiveStore, signOut, can } = useAuth();
   const { branding } = useBranding();
   const navigate = useNavigate();
   const location = useLocation();
@@ -250,6 +250,13 @@ export default function AppLayout() {
           </div>
         </header>
 
+        {isGuest && (
+          <div className="print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-peach-light px-4 py-2 text-center text-sm text-wine sm:px-6">
+            <span>You're viewing as a guest. Everything here is sample data.</span>
+            <NavLink to="/sign-in" className="font-semibold underline">Sign in</NavLink>
+          </div>
+        )}
+
         {branding.announcement_banner && (
           <div className="print:hidden border-b border-line bg-peach-light/60 px-4 py-2 text-center text-micro text-wine sm:px-6">
             {branding.announcement_banner}
@@ -373,7 +380,7 @@ function GlobalSearch() {
 }
 
 function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   if (!user) return null;
@@ -399,6 +406,14 @@ function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
               <p className="truncate text-micro text-ink-faint">{user.email}</p>
               <p className="mt-1.5 text-micro text-wine">{ROLE_LABEL[user.role]}</p>
             </div>
+            {isGuest ? (
+              <button
+                className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-hover"
+                onClick={() => { navigate("/sign-in"); setOpen(false); }}
+              >
+                Sign in
+              </button>
+            ) : (<>
             <button
               className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-surface-hover"
               onClick={() => { navigate("/app/profile"); setOpen(false); }}
@@ -411,6 +426,7 @@ function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
             >
               <LogOut className="h-4 w-4" /> Sign out
             </button>
+            </>)}
           </div>
         </>
       )}

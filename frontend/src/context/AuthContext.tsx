@@ -1,9 +1,16 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useState,
 } from "react";
-import { api, ApiError, AuthConfig, tokens, User, Role, Store } from "@/lib/api";
+import { api, ApiError, AuthConfig, guestMode, tokens, User, Role, Store } from "@/lib/api";
 
 const STORE_KEY = "rm.active_store";
+
+/** Shown to anyone who hasn't signed in. Not a real account: it has no password,
+ *  no token and no backend access. */
+const GUEST: User = {
+  id: "guest", email: "Sample data only", full_name: "Guest",
+  role: "guest", email_verified: true, stores: [],
+};
 
 interface SignInResult { user: User; profileCreated: boolean }
 
@@ -18,6 +25,8 @@ interface AuthValue {
   }) => Promise<SignInResult>;
   adoptSession: (accessToken: string, refreshToken?: string) => Promise<SignInResult>;
   signOut: () => void;
+  isGuest: boolean;
+  continueAsGuest: () => void;
   refresh: () => Promise<void>;
   can: (permission: Permission) => boolean;
 }
@@ -51,6 +60,7 @@ const MATRIX: Record<Role, Permission[]> = {
   // The warehouse team receives and ships orders. It deliberately has no
   // catalogue, inventory, settings or user permissions.
   warehouse: ["fulfil_orders"],
+  guest: [],
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -62,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [activeStore, setActiveStoreState] = useState<Store | null>(null);
 
   const applyUser = useCallback((next: User) => {
+    guestMode.on = next.role === "guest";
     setUser(next);
     const savedId = localStorage.getItem(STORE_KEY);
     const saved = next.stores.find((s) => s.id === savedId);
@@ -69,7 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (!tokens.get()) { setLoading(false); return; }
+    if (!tokens.get()) { applyUser(GUEST); setLoading(false); return; }
     try {
       applyUser(await api.get<User>("/auth/me"));
     } catch (error) {
@@ -77,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // silently sign someone out.
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
         tokens.clear();
-        setUser(null);
+        applyUser(GUEST);
       }
     } finally {
       setLoading(false);
@@ -129,9 +140,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(() => {
     tokens.clear();
     localStorage.removeItem(STORE_KEY);
-    setUser(null);
-    setActiveStoreState(null);
-  }, []);
+    applyUser(GUEST);
+  }, [applyUser]);
 
   const can = useCallback(
     // A role the frontend doesn't recognise (an older build against a newer
@@ -144,6 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => ({
     user, loading, config, activeStore, setActiveStore,
     signIn, adoptSession, signOut, refresh, can,
+    isGuest: user?.role === "guest", continueAsGuest: signOut,
   }), [user, loading, config, activeStore, setActiveStore,
        signIn, adoptSession, signOut, refresh, can]);
 
@@ -162,4 +173,5 @@ export const ROLE_LABEL: Record<Role, string> = {
   inventory_manager: "Inventory manager",
   store_manager: "Store manager",
   warehouse: "Warehouse team",
+  guest: "Guest",
 };
