@@ -61,10 +61,16 @@ function Protected({ children, permission }: {
   return <>{children}</>;
 }
 
+/** Account screens need a real account, not the guest view. */
+function SignedInOnly({ children }: { children: React.ReactNode }) {
+  const { isGuest } = useAuth();
+  return isGuest ? <Navigate to="/sign-in" replace /> : <>{children}</>;
+}
+
 function PublicOnly({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, isGuest } = useAuth();
   if (loading) return <div className="grid min-h-screen place-items-center"><Spinner /></div>;
-  return user ? <Navigate to="/app" replace /> : <>{children}</>;
+  return user && !isGuest ? <Navigate to="/app" replace /> : <>{children}</>;
 }
 
 export default function App() {
@@ -109,7 +115,7 @@ export default function App() {
         <Route path="reports" element={<Reports />} />
         <Route path="insights" element={<Insights />} />
         <Route path="what-if" element={<WhatIf />} />
-        <Route path="profile" element={<Profile />} />
+        <Route path="profile" element={<SignedInOnly><Profile /></SignedInOnly>} />
 
         <Route path="admin" element={
           <Protected permission="manage_users"><AdminHome /></Protected>} />
